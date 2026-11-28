@@ -238,6 +238,25 @@ const SoundSystem = {
         break;
       }
 
+      // 8. 'weather': subtelny akord zmiany pogody przez Gemini
+      case 'weather': {
+        const notes = [440, 554.37, 659.25];
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          const start = now + idx * 0.06;
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.12, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.28);
+        });
+        break;
+      }
+
       default:
         console.warn(`[SoundSystem] Nieznany typ dźwięku: ${type}`);
     }

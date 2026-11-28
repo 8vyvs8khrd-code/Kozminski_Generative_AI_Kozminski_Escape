@@ -20,7 +20,7 @@
   <!-- Główny arkusz stylów gry -->
   <link rel="stylesheet" href="css/style.css" />
 </head>
-<body class="game-body">
+<body class="game-body" data-weather="cloudy">
   <div id="game-app" class="game-wrapper">
     <!-- Górny Pasek Stanu (HUD) -->
     <header id="game-hud" class="hud-container" aria-label="Pasek stanu gry">
@@ -86,6 +86,35 @@
       </div>
     </header>
 
+    <!-- Pasek Dynamicznej Pogody Gemini -->
+    <section id="weather-bar" class="weather-bar" aria-label="Dynamiczna aura kampusu Gemini">
+      <div class="weather-info-group">
+        <div class="weather-icon-badge" aria-hidden="true">
+          <span id="weather-icon">☁️</span>
+        </div>
+        <div class="weather-text-col">
+          <div class="weather-title-row">
+            <span id="weather-title" class="weather-title">Zachmurzenie</span>
+            <span id="weather-mechanic-tag" class="weather-mechanic-tag">Standardowe warunki na kampusie</span>
+          </div>
+          <p id="weather-description" class="weather-description">
+            Umiarkowana aura nad kampusem ALK. Kliknij przycisk obok, aby Gemini zdecydowało o pogodzie.
+          </p>
+        </div>
+      </div>
+
+      <button
+        id="btn-gemini-weather"
+        class="gemini-weather-btn"
+        type="button"
+        title="Poproś Gemini o decyzję pogodową (Klawisz G)"
+      >
+        <span class="gemini-sparkle" aria-hidden="true">✨</span>
+        <span id="btn-gemini-weather-label">Aura Gemini</span>
+        <kbd class="weather-kbd">G</kbd>
+      </button>
+    </section>
+
     <!-- Główna strefa rozgrywki: Canvas 800x540 oraz Dymek Profesora -->
     <main class="viewport-container">
       <div id="canvas-wrapper" class="canvas-box">
@@ -114,6 +143,15 @@
           <span id="buff-icon" aria-hidden="true">☕</span>
           <span id="buff-name">Kawa z Bistro ALK</span>
           <span id="buff-timer" class="tabular-num">5s</span>
+        </div>
+
+        <!-- Powiadomienie o zmianie pogody przez Gemini -->
+        <div id="weather-toast" class="weather-toast hidden" aria-live="polite">
+          <span id="weather-toast-icon" aria-hidden="true">☁️</span>
+          <div class="weather-toast-body">
+            <strong id="weather-toast-title">Zachmurzenie</strong>
+            <span id="weather-toast-sub">Zmiana warunków na kampusie</span>
+          </div>
         </div>
       </div>
     </main>
@@ -216,6 +254,13 @@
                   <span>Gdy jest zbyt trudno: natychmiast odrzuca profesora do narożnika mapy!</span>
                 </div>
               </div>
+              <div class="legend-item legend-item-weather">
+                <span class="legend-icon" aria-hidden="true">🌦️</span>
+                <div class="legend-desc">
+                  <strong>Dynamiczna Pogoda Gemini</strong>
+                  <span>Deszcz (śliskie Patio), Słońce (łagodny profesor), Śnieg (zaspy przy Bud. D), Noc (zakuwanie w Bibliotece) lub Zachmurzenie.</span>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -226,10 +271,11 @@
               <span class="keys-badge"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> — Ruch</span>
               <span class="keys-badge"><kbd>Shift</kbd> — Sprint</span>
               <span class="keys-badge"><kbd>R</kbd> — 🎯 Artyleria</span>
+              <span class="keys-badge"><kbd>G</kbd> — ✨ Pogoda Gemini</span>
             </div>
             <div class="controls-col">
               <span class="controls-type">Smartfon / Tablet:</span>
-              <span class="keys-badge">D-Pad, ⚡ SPRINT oraz 🎯 ARTYLERIA</span>
+              <span class="keys-badge">D-Pad, ⚡ SPRINT, 🎯 ARTYLERIA oraz ✨ Aura Gemini</span>
             </div>
           </div>
         </div>
@@ -329,7 +375,6 @@
   </div>
 
   <!-- Poprawne podpięcie modułów audio i silnika gry -->
-  <script src="js/audio.js"></script>
-  <script src="js/game.js"></script>
+  <script type="module" src="/js/game.js"></script>
 </body>
 </html>

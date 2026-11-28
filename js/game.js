@@ -4,6 +4,8 @@
  * Akademia Leona Koźmińskiego (ALK) w Warszawie
  */
 
+import './audio.js';
+
 (function () {
   'use strict';
 
@@ -61,6 +63,18 @@
   const artilleryStatusBadge = document.getElementById('artillery-status-badge');
   const btnMobileArtillery = document.getElementById('btn-mobile-artillery');
 
+  // Dynamiczna Pogoda Gemini
+  const weatherIconEl = document.getElementById('weather-icon');
+  const weatherTitleEl = document.getElementById('weather-title');
+  const weatherMechanicTagEl = document.getElementById('weather-mechanic-tag');
+  const weatherDescriptionEl = document.getElementById('weather-description');
+  const btnGeminiWeather = document.getElementById('btn-gemini-weather');
+  const btnGeminiWeatherLabel = document.getElementById('btn-gemini-weather-label');
+  const weatherToastEl = document.getElementById('weather-toast');
+  const weatherToastIconEl = document.getElementById('weather-toast-icon');
+  const weatherToastTitleEl = document.getElementById('weather-toast-title');
+  const weatherToastSubEl = document.getElementById('weather-toast-sub');
+
   let artilleryCooldown = 0;
   const ARTILLERY_COOLDOWN_TIME = 10.0;
   let screenShakeDuration = 0;
@@ -74,6 +88,90 @@
   let startTime = 0;
   let elapsedTime = 0;
   let lastFrameTime = performance.now();
+
+  // --- Stan Pogody Gemini ---
+  const WEATHER_PRESETS = {
+    rain: {
+      icon: '🌧️',
+      title: 'Deszcz',
+      tag: 'Patio: śliska posadzka · narzekający profesor',
+      rainQuotes: [
+        '„Znowu leje nad Patio! Moje mokasyny do finansów behawioralnych całe mokre!”',
+        '„Uwaga na śliską posadzkę na Patio ALK! Zaliczenie i tak nie ucieknie!”',
+        '„Deszczowa szaruga, dach przecieka, a pan dalej bez przypisów APA?!”'
+      ]
+    },
+    sunny: {
+      icon: '☀️',
+      title: 'Słońce',
+      tag: 'Pewny chód · łagodniejszy egzaminator',
+      rainQuotes: []
+    },
+    snow: {
+      icon: '❄️',
+      title: 'Śnieg',
+      tag: 'Zimowe zaspy wokół Budynku D',
+      rainQuotes: []
+    },
+    night: {
+      icon: '🌙',
+      title: 'Noc',
+      tag: 'Nocne zakuwanie w Bibliotece · gwiazdy',
+      rainQuotes: []
+    },
+    cloudy: {
+      icon: '☁️',
+      title: 'Zachmurzenie',
+      tag: 'Standardowe warunki na kampusie',
+      rainQuotes: []
+    }
+  };
+
+  let currentWeather = 'cloudy';
+  let isFetchingWeather = false;
+  let weatherToastTimer = 0;
+
+  // Cząsteczki pogodowe na Canvasie
+  const raindrops = Array.from({ length: 95 }, () => ({
+    x: Math.random() * 840,
+    y: Math.random() * 540,
+    len: 10 + Math.random() * 12,
+    speed: 6.5 + Math.random() * 4.5
+  }));
+  const rainSplashes = [];
+  const snowflakes = Array.from({ length: 85 }, () => ({
+    x: Math.random() * 800,
+    y: Math.random() * 540,
+    r: 1.5 + Math.random() * 2.5,
+    speed: 0.9 + Math.random() * 1.4,
+    drift: Math.random() * Math.PI * 2
+  }));
+  const nightStars = Array.from({ length: 75 }, () => ({
+    x: Math.random() * 800,
+    y: Math.random() * 540,
+    r: 0.8 + Math.random() * 1.5,
+    phase: Math.random() * Math.PI * 2
+  }));
+  const sunMotes = Array.from({ length: 32 }, () => ({
+    x: Math.random() * 800,
+    y: Math.random() * 540,
+    r: 1.8 + Math.random() * 2.8,
+    phase: Math.random() * Math.PI * 2
+  }));
+  const cloudShadows = Array.from({ length: 4 }, (_, i) => ({
+    x: i * 240,
+    y: 40 + i * 115,
+    w: 190 + (i % 2) * 60,
+    h: 75 + (i % 3) * 18,
+    speed: 10 + i * 3
+  }));
+  const snowDrifts = [
+    { x: 26, y: 112, rx: 34, ry: 14 },
+    { x: 120, y: 38, rx: 40, ry: 15 },
+    { x: 215, y: 92, rx: 32, ry: 14 },
+    { x: 86, y: 218, rx: 42, ry: 16 },
+    { x: 222, y: 226, rx: 34, ry: 14 }
+  ];
 
   // Sterowanie
   const keys = {
@@ -131,6 +229,8 @@
   const player = {
     x: 400,
     y: 270,
+    vx: 0,
+    vy: 0,
     radius: 14,
     baseSpeed: 3.2,
     sprintSpeed: 5.6,
@@ -228,14 +328,102 @@
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   }
 
-  function triggerProfessorQuote(text) {
-    const quote = text || quotes[Math.floor(Math.random() * quotes.length)];
+  function applyWeatherDecision(decision) {
+    const weatherKey = WEATHER_PRESETS[decision.weather] ? decision.weather : 'cloudy';
+    const preset = WEATHER_PRESETS[weatherKey];
+    currentWeather = weatherKey;
+
+    document.body.setAttribute('data-weather', weatherKey);
+
+    if (weatherIconEl) weatherIconEl.textContent = preset.icon;
+    if (weatherTitleEl) weatherTitleEl.textContent = decision.label || preset.title;
+    if (weatherMechanicTagEl) weatherMechanicTagEl.textContent = preset.tag;
+    if (weatherDescriptionEl) {
+      weatherDescriptionEl.textContent = decision.description;
+      weatherDescriptionEl.classList.remove('weather-error');
+    }
+
+    if (weatherToastEl) {
+      if (weatherToastIconEl) weatherToastIconEl.textContent = preset.icon;
+      if (weatherToastTitleEl) weatherToastTitleEl.textContent = decision.label || preset.title;
+      if (weatherToastSubEl) weatherToastSubEl.textContent = preset.tag;
+      weatherToastEl.classList.remove('hidden');
+      weatherToastTimer = 4.2;
+    }
+
+    if (decision.professorQuote && gameState === 'PLAYING') {
+      triggerProfessorQuote(decision.professorQuote, true);
+    }
+
+    if (window.SoundSystem) {
+      window.SoundSystem.play('weather');
+    }
+  }
+
+  async function requestGeminiWeather() {
+    if (isFetchingWeather) return;
+    isFetchingWeather = true;
+
+    if (btnGeminiWeather) {
+      btnGeminiWeather.disabled = true;
+      btnGeminiWeather.classList.add('is-loading');
+    }
+    if (btnGeminiWeatherLabel) {
+      btnGeminiWeatherLabel.textContent = 'Gemini myśli...';
+    }
+
+    try {
+      const response = await fetch('/api/weather', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ectsCollected,
+          elapsedTime,
+          currentZone: campusStatusEl ? campusStatusEl.textContent : 'Kampus Główny ALK',
+          currentWeather
+        })
+      });
+
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.error || 'Błąd połączenia z serwerem Gemini.');
+      }
+
+      applyWeatherDecision(payload);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Nie udało się pobrać pogody z Gemini.';
+      if (weatherDescriptionEl) {
+        weatherDescriptionEl.textContent = msg;
+        weatherDescriptionEl.classList.add('weather-error');
+      }
+    } finally {
+      isFetchingWeather = false;
+      if (btnGeminiWeather) {
+        btnGeminiWeather.disabled = false;
+        btnGeminiWeather.classList.remove('is-loading');
+      }
+      if (btnGeminiWeatherLabel) {
+        btnGeminiWeatherLabel.textContent = 'Aura Gemini';
+      }
+    }
+  }
+
+  function triggerProfessorQuote(text, skipFreeze = false) {
+    let quote = text;
+    if (!quote) {
+      if (currentWeather === 'rain' && WEATHER_PRESETS.rain.rainQuotes.length > 0 && Math.random() < 0.75) {
+        const rq = WEATHER_PRESETS.rain.rainQuotes;
+        quote = rq[Math.floor(Math.random() * rq.length)];
+      } else {
+        quote = quotes[Math.floor(Math.random() * quotes.length)];
+      }
+    }
     professorQuoteEl.textContent = quote;
     speechBubbleEl.classList.remove('hidden-dialogue');
     quoteDisplayTime = 4.2;
 
     // Po trudnym pytaniu profesor na moment zamiera (cyber-freeze)
-    if (Math.random() < 0.45 && gameState === 'PLAYING') {
+    if (!skipFreeze && Math.random() < 0.45 && gameState === 'PLAYING') {
       professor.freezeDuration = 1.8;
       if (window.SoundSystem) window.SoundSystem.play('freeze');
     }
@@ -248,9 +436,17 @@
     startTime = performance.now();
     elapsedTime = 0;
 
+    if (ectsCounterEl) ectsCounterEl.textContent = '0';
+    if (ectsProgressBarEl) ectsProgressBarEl.style.width = '0%';
+    if (pauseIconEl) pauseIconEl.textContent = '⏸';
+
+    spawnItems();
+
     // Reset gracza
     player.x = 400;
     player.y = 270;
+    player.vx = 0;
+    player.vy = 0;
     player.stamina = player.maxStamina;
     player.isExhausted = false;
     player.speedBuffDuration = 0;
@@ -291,6 +487,9 @@
     if (window.SoundSystem) {
       window.SoundSystem.init();
     }
+
+    // Automatyczna decyzja pogodowa Gemini na start semestru
+    requestGeminiWeather();
   }
 
   function gameOver() {
@@ -326,6 +525,9 @@
 
     // Klawisz R: Artyleria (odrzut profesora)
     if (e.code === 'KeyR') fireArtillery();
+
+    // Klawisz G: Decyzja pogodowa Gemini
+    if (e.code === 'KeyG') requestGeminiWeather();
 
     if (e.code === 'KeyM') toggleAudio();
     if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
@@ -480,10 +682,13 @@
   }
   pauseToggleBtn.addEventListener('click', togglePause);
 
-  // Przyciski Modali
+  // Przyciski Modali i Pogody Gemini
   btnStartGame.addEventListener('click', startGame);
   btnRestartGame.addEventListener('click', startGame);
   btnVictoryRestart.addEventListener('click', startGame);
+  if (btnGeminiWeather) {
+    btnGeminiWeather.addEventListener('click', requestGeminiWeather);
+  }
 
   // --- Kolizje prostokąt - okrąg ---
   function checkCircleRectCollision(cx, cy, cr, rx, ry, rw, rh) {
@@ -584,6 +789,48 @@
       }
     }
 
+    if (weatherToastTimer > 0) {
+      weatherToastTimer -= dt;
+      if (weatherToastTimer <= 0 && weatherToastEl) {
+        weatherToastEl.classList.add('hidden');
+      }
+    }
+
+    // Animacja cząsteczek pogody
+    if (currentWeather === 'rain') {
+      for (const drop of raindrops) {
+        drop.x -= drop.speed * 0.25 * (dt * 60);
+        drop.y += drop.speed * (dt * 60);
+        if (drop.y > canvas.height) {
+          if (drop.x >= 260 && drop.x <= 540 && Math.random() < 0.25) {
+            rainSplashes.push({ x: drop.x, y: 140 + Math.random() * 260, r: 1, life: 0.3 });
+          }
+          drop.y = -drop.len;
+          drop.x = Math.random() * (canvas.width + 60);
+        }
+      }
+      for (let i = rainSplashes.length - 1; i >= 0; i--) {
+        rainSplashes[i].r += dt * 18;
+        rainSplashes[i].life -= dt;
+        if (rainSplashes[i].life <= 0) rainSplashes.splice(i, 1);
+      }
+    } else if (currentWeather === 'snow') {
+      for (const flake of snowflakes) {
+        flake.drift += dt * 2.2;
+        flake.x += Math.sin(flake.drift) * 0.55 * (dt * 60);
+        flake.y += flake.speed * (dt * 60);
+        if (flake.y > canvas.height) {
+          flake.y = -4;
+          flake.x = Math.random() * canvas.width;
+        }
+      }
+    } else if (currentWeather === 'cloudy') {
+      for (const c of cloudShadows) {
+        c.x += c.speed * dt;
+        if (c.x - c.w / 2 > canvas.width) c.x = -c.w;
+      }
+    }
+
     // 1. Dymek z wypowiedziami profesora
     if (quoteDisplayTime > 0) {
       quoteDisplayTime -= dt;
@@ -591,15 +838,25 @@
         speechBubbleEl.classList.add('hidden-dialogue');
       }
     }
+    const quoteInterval = currentWeather === 'rain' ? 5.2 : 8.5;
     quoteTimer += dt;
-    if (quoteTimer > 8.5) {
+    if (quoteTimer > quoteInterval) {
       quoteTimer = 0;
       triggerProfessorQuote();
     }
 
+    // Strefy specjalne dla pogody
+    const inPatio = player.x >= 260 && player.x <= 540 && player.y >= 140 && player.y <= 400;
+    const inBuildingD = player.x <= 265 && player.y <= 265;
+    const inLibrary = player.x <= 260 && player.y >= 280;
+
     // 2. Obsługa staminy i sprintu gracza
     const isSprintKey = keys.sprint;
     const isMoving = keys.up || keys.down || keys.left || keys.right;
+
+    let regenMultiplier = 1.0;
+    if (currentWeather === 'sunny') regenMultiplier = 1.25;
+    if (currentWeather === 'night' && inLibrary) regenMultiplier = 1.5;
 
     let isSprinting = false;
     if (isSprintKey && isMoving && player.stamina > 0 && !player.isExhausted) {
@@ -610,7 +867,7 @@
         player.isExhausted = true;
       }
     } else {
-      player.stamina += player.staminaRegen * dt;
+      player.stamina += player.staminaRegen * regenMultiplier * dt;
       if (player.stamina >= player.maxStamina) {
         player.stamina = player.maxStamina;
         player.isExhausted = false;
@@ -642,6 +899,13 @@
       player.shieldBuffDuration -= dt;
     }
 
+    // Modyfikatory prędkości zależne od pogody Gemini
+    if (currentWeather === 'sunny') {
+      speedMultiplier *= 1.12; // Pewny chód studenta
+    } else if (currentWeather === 'snow' && inBuildingD) {
+      speedMultiplier *= 0.72; // Zimowe zaspy wokół Budynku D
+    }
+
     // Aktualizacja wskaźnika aktywnego buffa w HUD
     if (player.speedBuffDuration > 0) {
       buffIndicatorEl.classList.remove('hidden');
@@ -657,7 +921,7 @@
       buffIndicatorEl.classList.add('hidden');
     }
 
-    // 4. Ruch Gracza (Studenta)
+    // 4. Ruch Gracza (Studenta) — z uwzględnieniem śliskiej posadzki na Patio w deszczu
     let moveX = 0;
     let moveY = 0;
     if (keys.up) moveY -= 1;
@@ -671,8 +935,30 @@
     }
 
     const currentSpeed = (isSprinting ? player.sprintSpeed : player.baseSpeed) * speedMultiplier;
-    const targetX = player.x + moveX * currentSpeed;
-    const targetY = player.y + moveY * currentSpeed;
+    let stepX = moveX * currentSpeed;
+    let stepY = moveY * currentSpeed;
+
+    if (currentWeather === 'rain') {
+      const friction = inPatio ? 0.90 : 0.72;
+      const accel = inPatio ? 0.16 : 0.34;
+      const frameFriction = Math.pow(friction, dt * 60);
+      player.vx = player.vx * frameFriction + stepX * accel * (dt * 60);
+      player.vy = player.vy * frameFriction + stepY * accel * (dt * 60);
+      const maxSlipSpeed = currentSpeed * (inPatio ? 1.18 : 1.02);
+      const mag = Math.hypot(player.vx, player.vy);
+      if (mag > maxSlipSpeed) {
+        player.vx = (player.vx / mag) * maxSlipSpeed;
+        player.vy = (player.vy / mag) * maxSlipSpeed;
+      }
+      stepX = player.vx;
+      stepY = player.vy;
+    } else {
+      player.vx = stepX;
+      player.vy = stepY;
+    }
+
+    const targetX = player.x + stepX;
+    const targetY = player.y + stepY;
 
     if (moveX !== 0 || moveY !== 0) {
       player.direction.x = moveX;
@@ -682,9 +968,13 @@
     // Odrębne testowanie osi X i Y dla płynnego ślizgania się po ścianach
     if (!isPositionBlocked(targetX, player.y, player.radius)) {
       player.x = targetX;
+    } else {
+      player.vx = 0;
     }
     if (!isPositionBlocked(player.x, targetY, player.radius)) {
       player.y = targetY;
+    } else {
+      player.vy = 0;
     }
 
     // 5. Aktualizacja strefy kampusu w HUD
@@ -703,16 +993,34 @@
     } else {
       const distToPlayer = Math.hypot(player.x - professor.x, player.y - professor.y);
 
+      let detectRange = 260;
+      let chaseSpeed = professor.alertSpeed;
+      let patrolSpeed = professor.baseSpeed;
+
+      if (currentWeather === 'sunny') {
+        detectRange = 195;
+        chaseSpeed = 3.05;
+        patrolSpeed = 2.05;
+      } else if (currentWeather === 'night') {
+        detectRange = 190;
+      } else if (currentWeather === 'rain') {
+        chaseSpeed = professor.alertSpeed * 0.92;
+        patrolSpeed = professor.baseSpeed * 0.92;
+      } else if (currentWeather === 'snow' && professor.x <= 265 && professor.y <= 265) {
+        chaseSpeed = professor.alertSpeed * 0.80;
+        patrolSpeed = professor.baseSpeed * 0.80;
+      }
+
       // Wykrycie gracza: goni, chyba że gracz ma aktywną tarczę legitymacji
       if (player.shieldBuffDuration > 0) {
         professor.isChasing = false;
-        professor.speed = professor.baseSpeed * 0.75;
-      } else if (distToPlayer < 260) {
+        professor.speed = patrolSpeed * 0.75;
+      } else if (distToPlayer < detectRange) {
         professor.isChasing = true;
-        professor.speed = professor.alertSpeed;
+        professor.speed = chaseSpeed;
       } else {
         professor.isChasing = false;
-        professor.speed = professor.baseSpeed;
+        professor.speed = patrolSpeed;
       }
 
       // Wybór celu ruchu profesora
@@ -854,8 +1162,39 @@
     }
 
     // 2. Zielone Patio ALK - Trawa i Centralna Strefa
-    ctx.fillStyle = "rgba(16, 185, 129, 0.18)";
+    ctx.fillStyle = currentWeather === 'rain'
+      ? "rgba(56, 189, 248, 0.22)"
+      : currentWeather === 'snow'
+        ? "rgba(186, 230, 253, 0.20)"
+        : "rgba(16, 185, 129, 0.18)";
     ctx.fillRect(260, 140, 280, 260);
+
+    // Efekt śliskiej posadzki na Patio podczas deszczu
+    if (currentWeather === 'rain') {
+      ctx.strokeStyle = "rgba(125, 211, 252, 0.28)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(262, 142, 276, 256);
+      for (const s of rainSplashes) {
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(186, 230, 253, ${s.life * 2.2})`;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+    }
+
+    // Zimowe zaspy wokół Budynku D przy opadach śniegu
+    if (currentWeather === 'snow') {
+      for (const drift of snowDrifts) {
+        ctx.beginPath();
+        ctx.ellipse(drift.x, drift.y, drift.rx, drift.ry, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(224, 242, 254, 0.36)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+    }
 
     // Herb / Fontanna w centrum Patio
     ctx.beginPath();
@@ -1029,6 +1368,83 @@
       ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+    }
+
+    // 8. Efekty Atmosferyczne Pogody Gemini na Canvasie
+    const weatherClock = performance.now() * 0.002;
+    if (currentWeather === 'rain') {
+      ctx.fillStyle = "rgba(7, 25, 48, 0.24)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = "rgba(125, 211, 252, 0.62)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      for (const drop of raindrops) {
+        ctx.moveTo(drop.x, drop.y);
+        ctx.lineTo(drop.x - drop.len * 0.25, drop.y + drop.len);
+      }
+      ctx.stroke();
+    } else if (currentWeather === 'sunny') {
+      const sunGrad = ctx.createLinearGradient(canvas.width, 0, 220, canvas.height);
+      sunGrad.addColorStop(0, "rgba(251, 191, 36, 0.24)");
+      sunGrad.addColorStop(0.55, "rgba(251, 191, 36, 0.08)");
+      sunGrad.addColorStop(1, "rgba(251, 191, 36, 0)");
+      ctx.fillStyle = sunGrad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (const m of sunMotes) {
+        const alpha = 0.25 + 0.25 * Math.sin(weatherClock + m.phase);
+        ctx.fillStyle = `rgba(253, 224, 71, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (currentWeather === 'snow') {
+      ctx.fillStyle = "rgba(186, 230, 253, 0.12)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "rgba(240, 249, 255, 0.85)";
+      for (const flake of snowflakes) {
+        ctx.beginPath();
+        ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (currentWeather === 'night') {
+      // Nocne zakuwanie w bibliotece pod osłoną gwiazd
+      ctx.fillStyle = "rgba(2, 6, 23, 0.52)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Ciepłe światło lampki do nauki w Bibliotece (Budynek C)
+      const libGlow = ctx.createRadialGradient(130, 410, 15, 130, 410, 175);
+      libGlow.addColorStop(0, "rgba(251, 191, 36, 0.26)");
+      libGlow.addColorStop(1, "rgba(251, 191, 36, 0)");
+      ctx.fillStyle = libGlow;
+      ctx.fillRect(0, 270, 280, 270);
+
+      // Latarka / poświata wokół studenta
+      const playerGlow = ctx.createRadialGradient(player.x, player.y, 12, player.x, player.y, 145);
+      playerGlow.addColorStop(0, "rgba(199, 210, 254, 0.22)");
+      playerGlow.addColorStop(1, "rgba(199, 210, 254, 0)");
+      ctx.fillStyle = playerGlow;
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, 145, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Migoczące gwiazdy na niebie kampusu
+      for (const s of nightStars) {
+        const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(weatherClock * 1.4 + s.phase));
+        ctx.fillStyle = `rgba(224, 231, 255, ${twinkle})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (currentWeather === 'cloudy') {
+      for (const c of cloudShadows) {
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y, c.w / 2, c.h / 2, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(148, 163, 184, 0.08)";
+        ctx.fill();
+      }
     }
 
     ctx.restore(); // Przywrócenie transformacji ekranu (screen shake)
