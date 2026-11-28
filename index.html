@@ -103,16 +103,41 @@
         </div>
       </div>
 
-      <button
-        id="btn-gemini-weather"
-        class="gemini-weather-btn"
-        type="button"
-        title="Poproś Gemini o decyzję pogodową (Klawisz G)"
-      >
-        <span class="gemini-sparkle" aria-hidden="true">✨</span>
-        <span id="btn-gemini-weather-label">Aura Gemini</span>
-        <kbd class="weather-kbd">G</kbd>
-      </button>
+      <div class="weather-controls-group">
+        <div class="manual-weather-switcher" role="group" aria-label="Ręczny wybór pogody">
+          <button type="button" class="weather-chip-btn" data-weather-select="rain" aria-pressed="false" title="Deszcz (klawisz 1)">
+            <span aria-hidden="true">🌧️</span>
+            <span class="chip-label">Deszcz</span>
+          </button>
+          <button type="button" class="weather-chip-btn" data-weather-select="sunny" aria-pressed="false" title="Słońce (klawisz 2)">
+            <span aria-hidden="true">☀️</span>
+            <span class="chip-label">Słońce</span>
+          </button>
+          <button type="button" class="weather-chip-btn" data-weather-select="snow" aria-pressed="false" title="Śnieg (klawisz 3)">
+            <span aria-hidden="true">❄️</span>
+            <span class="chip-label">Śnieg</span>
+          </button>
+          <button type="button" class="weather-chip-btn" data-weather-select="night" aria-pressed="false" title="Noc (klawisz 4)">
+            <span aria-hidden="true">🌙</span>
+            <span class="chip-label">Noc</span>
+          </button>
+          <button type="button" class="weather-chip-btn active" data-weather-select="cloudy" aria-pressed="true" title="Zachmurzenie (klawisz 5)">
+            <span aria-hidden="true">☁️</span>
+            <span class="chip-label">Chmury</span>
+          </button>
+        </div>
+
+        <button
+          id="btn-gemini-weather"
+          class="gemini-weather-btn"
+          type="button"
+          title="Poproś Gemini o decyzję pogodową (Klawisz G)"
+        >
+          <span class="gemini-sparkle" aria-hidden="true">✨</span>
+          <span id="btn-gemini-weather-label">Aura Gemini</span>
+          <kbd class="weather-kbd">G</kbd>
+        </button>
+      </div>
     </section>
 
     <!-- Główna strefa rozgrywki: Canvas 800x540 oraz Dymek Profesora -->
@@ -272,10 +297,11 @@
               <span class="keys-badge"><kbd>Shift</kbd> — Sprint</span>
               <span class="keys-badge"><kbd>R</kbd> — 🎯 Artyleria</span>
               <span class="keys-badge"><kbd>G</kbd> — ✨ Pogoda Gemini</span>
+              <span class="keys-badge"><kbd>1</kbd>–<kbd>5</kbd> — 🌦️ Ręczna pogoda</span>
             </div>
             <div class="controls-col">
               <span class="controls-type">Smartfon / Tablet:</span>
-              <span class="keys-badge">D-Pad, ⚡ SPRINT, 🎯 ARTYLERIA oraz ✨ Aura Gemini</span>
+              <span class="keys-badge">D-Pad, ⚡ SPRINT, 🎯 ARTYLERIA oraz przełącznik pogody</span>
             </div>
           </div>
         </div>

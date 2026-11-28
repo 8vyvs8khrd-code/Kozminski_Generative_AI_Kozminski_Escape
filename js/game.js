@@ -74,6 +74,7 @@ import './audio.js';
   const weatherToastIconEl = document.getElementById('weather-toast-icon');
   const weatherToastTitleEl = document.getElementById('weather-toast-title');
   const weatherToastSubEl = document.getElementById('weather-toast-sub');
+  const manualWeatherBtns = document.querySelectorAll('[data-weather-select]');
 
   let artilleryCooldown = 0;
   const ARTILLERY_COOLDOWN_TIME = 10.0;
@@ -89,12 +90,14 @@ import './audio.js';
   let elapsedTime = 0;
   let lastFrameTime = performance.now();
 
-  // --- Stan Pogody Gemini ---
+  // --- Stan Pogody Gemini & Ręczny Wybór ---
   const WEATHER_PRESETS = {
     rain: {
       icon: '🌧️',
       title: 'Deszcz',
       tag: 'Patio: śliska posadzka · narzekający profesor',
+      description: 'Deszczowa szaruga nad kampusem! Posadzka na Zielonym Patio ALK jest śliska, a profesor narzeka na pogodę.',
+      quote: '„Znowu leje nad Patio! Uwaga na śliską posadzkę, panie Kowalski!”',
       rainQuotes: [
         '„Znowu leje nad Patio! Moje mokasyny do finansów behawioralnych całe mokre!”',
         '„Uwaga na śliską posadzkę na Patio ALK! Zaliczenie i tak nie ucieknie!”',
@@ -105,24 +108,32 @@ import './audio.js';
       icon: '☀️',
       title: 'Słońce',
       tag: 'Pewny chód · łagodniejszy egzaminator',
+      description: 'Złociste promienie słońca dodają pewności kroku, a Egzaminator przymyka oko na drobiazgi.',
+      quote: '„Piękna pogoda na kampusie! Może dziś dam trochę łatwiejszy zestaw pytań…”',
       rainQuotes: []
     },
     snow: {
       icon: '❄️',
       title: 'Śnieg',
       tag: 'Zimowe zaspy wokół Budynku D',
+      description: 'Prószący śnieg i głębokie zaspy wokół Budynku D spowalniają ruch w tej części kampusu.',
+      quote: '„Zasypało wejście do Budynku D! Kto dzisiaj odśnieża Katedrę Finansów?!”',
       rainQuotes: []
     },
     night: {
       icon: '🌙',
       title: 'Noc',
       tag: 'Nocne zakuwanie w Bibliotece · gwiazdy',
+      description: 'Gwiaździsta noc! Lampka w Bibliotece (Bud. C) szybciej odnawia staminę, a ciemność kryje studenta.',
+      quote: '„Późna noc w Bibliotece ALK… Kto jeszcze zakuwa przed sesją po godzinach?!”',
       rainQuotes: []
     },
     cloudy: {
       icon: '☁️',
       title: 'Zachmurzenie',
       tag: 'Standardowe warunki na kampusie',
+      description: 'Umiarkowana aura nad kampusem ALK — standardowa przyczepność i czujność profesora.',
+      quote: '„Standardowa aura na Koźmińskim — wracamy do normalnego tempa kolokwium!”',
       rainQuotes: []
     }
   };
@@ -335,11 +346,17 @@ import './audio.js';
 
     document.body.setAttribute('data-weather', weatherKey);
 
+    manualWeatherBtns.forEach((btn) => {
+      const isSelected = btn.getAttribute('data-weather-select') === weatherKey;
+      btn.classList.toggle('active', isSelected);
+      btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+    });
+
     if (weatherIconEl) weatherIconEl.textContent = preset.icon;
     if (weatherTitleEl) weatherTitleEl.textContent = decision.label || preset.title;
     if (weatherMechanicTagEl) weatherMechanicTagEl.textContent = preset.tag;
     if (weatherDescriptionEl) {
-      weatherDescriptionEl.textContent = decision.description;
+      weatherDescriptionEl.textContent = decision.description || preset.description;
       weatherDescriptionEl.classList.remove('weather-error');
     }
 
@@ -358,6 +375,17 @@ import './audio.js';
     if (window.SoundSystem) {
       window.SoundSystem.play('weather');
     }
+  }
+
+  function setManualWeather(weatherKey) {
+    const preset = WEATHER_PRESETS[weatherKey];
+    if (!preset) return;
+    applyWeatherDecision({
+      weather: weatherKey,
+      label: preset.title,
+      description: preset.description,
+      professorQuote: preset.quote
+    });
   }
 
   async function requestGeminiWeather() {
@@ -529,6 +557,13 @@ import './audio.js';
     // Klawisz G: Decyzja pogodowa Gemini
     if (e.code === 'KeyG') requestGeminiWeather();
 
+    // Klawisze 1-5: Ręczna zmiana pogody
+    if (e.code === 'Digit1') setManualWeather('rain');
+    if (e.code === 'Digit2') setManualWeather('sunny');
+    if (e.code === 'Digit3') setManualWeather('snow');
+    if (e.code === 'Digit4') setManualWeather('night');
+    if (e.code === 'Digit5') setManualWeather('cloudy');
+
     if (e.code === 'KeyM') toggleAudio();
     if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
   });
@@ -689,6 +724,12 @@ import './audio.js';
   if (btnGeminiWeather) {
     btnGeminiWeather.addEventListener('click', requestGeminiWeather);
   }
+  manualWeatherBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const weatherKey = btn.getAttribute('data-weather-select');
+      if (weatherKey) setManualWeather(weatherKey);
+    });
+  });
 
   // --- Kolizje prostokąt - okrąg ---
   function checkCircleRectCollision(cx, cy, cr, rx, ry, rw, rh) {
