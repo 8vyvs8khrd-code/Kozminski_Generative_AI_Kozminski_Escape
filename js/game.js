@@ -140,6 +140,7 @@ import './audio.js';
 
   let currentWeather = 'cloudy';
   let isFetchingWeather = false;
+  let hasDailyWeather = false;
   let weatherToastTimer = 0;
 
   // Cząsteczki pogodowe na Canvasie
@@ -388,7 +389,7 @@ import './audio.js';
     });
   }
 
-  async function requestGeminiWeather() {
+  async function requestGeminiWeather(isAutoStart = false) {
     if (isFetchingWeather) return;
     isFetchingWeather = true;
 
@@ -401,7 +402,7 @@ import './audio.js';
     }
 
     try {
-      const response = await fetch('/api/weather', {
+      const response = await fetch('./api/weather', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -412,6 +413,14 @@ import './audio.js';
         })
       });
 
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        if (response.status === 404 || response.status === 405) {
+          throw new Error('STATIC_HOSTING');
+        }
+        throw new Error('Błąd odpowiedzi serwera Gemini.');
+      }
+
       const payload = await response.json();
       if (!response.ok) {
         throw new Error(payload.error || 'Błąd połączenia z serwerem Gemini.');
@@ -419,9 +428,16 @@ import './audio.js';
 
       applyWeatherDecision(payload);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Nie udało się pobrać pogody z Gemini.';
-      if (weatherDescriptionEl) {
-        weatherDescriptionEl.textContent = msg;
+      const rawMsg = err instanceof Error ? err.message : 'Nie udało się pobrać pogody z Gemini.';
+      if (rawMsg === 'STATIC_HOSTING') {
+        const loaded = await loadDailyWeatherFromRepo();
+        if (!isAutoStart && !loaded && weatherDescriptionEl) {
+          weatherDescriptionEl.textContent =
+            'Tryb statyczny (GitHub Pages): użyj przycisków 1–5 lub uruchom workflow GitHub Actions dla dziennej pogody.';
+          weatherDescriptionEl.classList.remove('weather-error');
+        }
+      } else if (weatherDescriptionEl) {
+        weatherDescriptionEl.textContent = rawMsg;
         weatherDescriptionEl.classList.add('weather-error');
       }
     } finally {
@@ -437,17 +453,23 @@ import './audio.js';
   }
 
   async function loadDailyWeatherFromRepo() {
-    try {
-      const response = await fetch('/daily-weather.json', { cache: 'no-store' });
-      const contentType = response.headers.get('content-type') || '';
-      if (!response.ok || !contentType.includes('application/json')) return;
-      const data = await response.json();
-      if (data && WEATHER_PRESETS[data.weather]) {
-        applyWeatherDecision(data);
+    const candidates = ['./daily-weather.json', './public/daily-weather.json'];
+    for (const url of candidates) {
+      try {
+        const response = await fetch(url, { cache: 'no-store' });
+        const contentType = response.headers.get('content-type') || '';
+        if (!response.ok || !contentType.includes('application/json')) continue;
+        const data = await response.json();
+        if (data && WEATHER_PRESETS[data.weather]) {
+          hasDailyWeather = true;
+          applyWeatherDecision(data);
+          return true;
+        }
+      } catch {
+        // Spróbuj kolejnej ścieżki
       }
-    } catch {
-      // Brak pliku dziennej pogody z GitHub Actions — użyj domyślnego stanu
     }
+    return false;
   }
   loadDailyWeatherFromRepo();
 
@@ -531,8 +553,10 @@ import './audio.js';
       window.SoundSystem.init();
     }
 
-    // Automatyczna decyzja pogodowa Gemini na start semestru
-    requestGeminiWeather();
+    // Automatyczna decyzja pogodowa Gemini na start semestru (jeśli nie wczytano dziennej)
+    if (!hasDailyWeather) {
+      requestGeminiWeather(true);
+    }
   }
 
   function gameOver() {
@@ -737,7 +761,7 @@ import './audio.js';
   btnRestartGame.addEventListener('click', startGame);
   btnVictoryRestart.addEventListener('click', startGame);
   if (btnGeminiWeather) {
-    btnGeminiWeather.addEventListener('click', requestGeminiWeather);
+    btnGeminiWeather.addEventListener('click', () => requestGeminiWeather(false));
   }
   manualWeatherBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
