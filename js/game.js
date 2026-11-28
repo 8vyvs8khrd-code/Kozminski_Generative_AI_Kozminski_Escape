@@ -328,7 +328,9 @@ import './audio.js';
 
   // --- Zarządzanie stanem i modalami ---
   function showModal(modal) {
-    [startModal, gameOverModal, victoryModal].forEach(m => m.classList.add('hidden'));
+    [startModal, gameOverModal, victoryModal].forEach((m) => {
+      if (m) m.classList.add('hidden');
+    });
     if (modal) {
       modal.classList.remove('hidden');
     }
@@ -415,10 +417,7 @@ import './audio.js';
 
       const contentType = response.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) {
-        if (response.status === 404 || response.status === 405) {
-          throw new Error('STATIC_HOSTING');
-        }
-        throw new Error('Błąd odpowiedzi serwera Gemini.');
+        throw new Error('STATIC_HOSTING');
       }
 
       const payload = await response.json();
@@ -757,9 +756,9 @@ import './audio.js';
   pauseToggleBtn.addEventListener('click', togglePause);
 
   // Przyciski Modali i Pogody Gemini
-  btnStartGame.addEventListener('click', startGame);
-  btnRestartGame.addEventListener('click', startGame);
-  btnVictoryRestart.addEventListener('click', startGame);
+  if (btnStartGame) btnStartGame.addEventListener('click', startGame);
+  if (btnRestartGame) btnRestartGame.addEventListener('click', startGame);
+  if (btnVictoryRestart) btnVictoryRestart.addEventListener('click', startGame);
   if (btnGeminiWeather) {
     btnGeminiWeather.addEventListener('click', () => requestGeminiWeather(false));
   }
