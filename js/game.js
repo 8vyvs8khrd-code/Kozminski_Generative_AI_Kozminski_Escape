@@ -436,6 +436,21 @@ import './audio.js';
     }
   }
 
+  async function loadDailyWeatherFromRepo() {
+    try {
+      const response = await fetch('/daily-weather.json', { cache: 'no-store' });
+      const contentType = response.headers.get('content-type') || '';
+      if (!response.ok || !contentType.includes('application/json')) return;
+      const data = await response.json();
+      if (data && WEATHER_PRESETS[data.weather]) {
+        applyWeatherDecision(data);
+      }
+    } catch {
+      // Brak pliku dziennej pogody z GitHub Actions — użyj domyślnego stanu
+    }
+  }
+  loadDailyWeatherFromRepo();
+
   function triggerProfessorQuote(text, skipFreeze = false) {
     let quote = text;
     if (!quote) {

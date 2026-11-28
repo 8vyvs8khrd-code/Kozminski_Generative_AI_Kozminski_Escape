@@ -1,0 +1,44 @@
+name: Dzienna Pogoda Gemini (ALK)
+
+on:
+  schedule:
+    # Codziennie o 12:00 UTC (dla 12:00 czasu polskiego: 11:00 UTC zimą / 10:00 UTC latem)
+    - cron: '0 12 * * *'
+  # Umożliwia też ręczne uruchomienie w zakładce Actions na GitHubie
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-daily-weather:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Pobierz kod repozytorium
+        uses: actions/checkout@v4
+
+      - name: Skonfiguruj Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Zainstaluj zależności projektu
+        run: npm install --no-audit --no-fund
+
+      - name: Pobierz dzienną pogodę z Gemini Flash Lite
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: npm run fetch-weather
+
+      - name: Zapisz i wypchnij public/daily-weather.json do repozytorium
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/daily-weather.json
+          if git diff --staged --quiet; then
+            echo "Brak zmian w pliku pogodowym."
+          else
+            git commit -m "chore: aktualizacja dziennej pogody ALK (Gemini Flash Lite)"
+            git push
+          fi
